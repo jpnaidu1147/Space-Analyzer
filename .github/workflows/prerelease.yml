@@ -1,0 +1,44 @@
+name: Windows prerelease
+on:
+  push:
+    tags: ['v*-alpha.*']
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: go test ./...
+      - run: ./package.sh
+      - run: cd dist && sha256sum -c SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-packages
+          path: |
+            dist/*.zip
+            dist/SHA256SUMS
+  publish:
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-packages
+      - name: Publish both Windows packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          sha256sum -c SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --verify-tag --prerelease \
+            --title "Space-Analyzer $GITHUB_REF_NAME for Windows" \
+            --notes "Download x64 for 64-bit Windows or x86 for 32-bit Windows. Extract the ZIP and run Space-Analyzer.exe. Keep the console open while using the dashboard. This unsigned alpha needs further integration testing. Use disposable data for file operations. See README.md for limitations and recovery instructions." \
+            Space-Analyzer-x64.zip Space-Analyzer-x86.zip SHA256SUMS
