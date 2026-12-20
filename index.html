@@ -1,0 +1,1038 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  />
+  <title>Space-Analyzer</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #f3f6fb;
+      color: #1a2943;
+      font:
+        14px "Segoe UI",
+        sans-serif;
+    }
+    header,
+    .line,
+    nav,
+    .metrics {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    header {
+      background: #102141;
+      color: white;
+      padding: 18px 4%;
+    }
+    header strong {
+      font-size: 20px;
+      margin-right: auto;
+    }
+    header b {
+      color: #54dcbb;
+    }
+    main {
+      margin: 24px auto;
+      width: 92%;
+      max-width: 1680px;
+    }
+    section,
+    .metrics {
+      background: white;
+      border: 1px solid #dfe5ef;
+      border-radius: 12px;
+      padding: 16px;
+      margin: 16px 0;
+    }
+    input,
+    select,
+    button,
+    textarea {
+      background: white;
+      border: 1px solid #ccd6e5;
+      border-radius: 7px;
+      padding: 9px;
+      color: inherit;
+      font: inherit;
+    }
+    button,
+    select,
+    summary,
+    th {
+      cursor: pointer;
+    }
+    button:hover,
+    nav .on {
+      background: #e6efff;
+      color: #2351bf;
+    }
+    .primary {
+      background: #285cda;
+      color: white;
+      border: 0;
+      padding: 11px 25px;
+      font-weight: bold;
+    }
+    textarea {
+      flex: 1;
+      min-width: 220px;
+      resize: vertical;
+    }
+    nav {
+      gap: 3px;
+    }
+    nav button {
+      border: none;
+      background: transparent;
+      font-weight: 600;
+    }
+    .metrics div {
+      flex: 1;
+      color: #62728b;
+      padding-left: 12px;
+    }
+    .metrics strong {
+      display: block;
+      font-size: 23px;
+      color: #102141;
+      margin-top: 6px;
+    }
+    #chart {
+      height: 245px;
+      position: relative;
+      margin: 15px 0;
+      overflow: hidden;
+      border-radius: 8px;
+    }
+    #chart button {
+      position: absolute;
+      color: white;
+      border: 1px solid white;
+      overflow: hidden;
+      text-align: left;
+      border-radius: 4px;
+      font-weight: 600;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+      padding: 0 7px;
+    }
+    #chart button:hover {
+      filter: brightness(1.13);
+    }
+    canvas {
+      cursor: pointer;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: right;
+      font-size: 13px;
+    }
+    td,
+    th {
+      padding: 10px;
+      border-bottom: 1px solid #edf0f7;
+      white-space: nowrap;
+      max-width: 360px;
+      text-overflow: ellipsis;
+      overflow: hidden;
+    }
+    th {
+      background: #eff4fb;
+      position: sticky;
+      top: 0;
+    }
+    td:nth-child(2),
+    th:nth-child(2) {
+      text-align: left;
+    }
+    tr:hover {
+      background: #f4f8ff;
+    }
+    td a {
+      cursor: pointer;
+      color: #2457bb;
+      font-weight: 600;
+    }
+    #grid {
+      overflow: auto;
+      max-height: 55vh;
+      margin: 14px 0;
+    }
+    #cols {
+      columns: 4;
+      padding: 10px;
+    }
+    #cols label {
+      display: block;
+    }
+    small,
+    #status {
+      color: #526585;
+    }
+    #errors {
+      color: #a43727;
+      white-space: pre-wrap;
+      max-height: 100px;
+      overflow: auto;
+    }
+    #location {
+      flex: 1;
+      overflow-wrap: anywhere;
+    }
+    #intro {
+      text-align: center;
+      padding: 70px 15px;
+      background: linear-gradient(135deg, #fff, #e7f0ff);
+    }
+    h1 {
+      font-size: 30px;
+    }
+    @media print {
+      header,
+      .controls,
+      nav,
+      details,
+      #errors {
+        display: none;
+      }
+      #grid {
+        max-height: none;
+        overflow: visible;
+      }
+      * {
+        print-color-adjust: exact;
+      }
+    }
+  </style>
+  <header>
+    <strong><b>▥</b> Space-Analyzer</strong><span>Storage workspace</span>
+  </header>
+  <main>
+    <section class="controls">
+      <div class="line">
+        <button id="browse">Browse…</button
+        ><textarea
+          id="roots"
+          rows="2"
+          placeholder="Enter a drive, folder, UNC share or rclone:remote:path — one per line"
+          aria-label="Scan paths"
+        ></textarea>
+        <label
+          ><input type="checkbox" id="security" /> Owners, ACLs & ADS</label
+        >
+        <select id="hash">
+          <option value="">Size scan</option>
+          <option value="sha256">SHA-256 duplicates</option>
+          <option value="md5">MD5 duplicates</option>
+        </select>
+        <input id="content" placeholder="Literal content (optional)" /><button
+          id="scan"
+          class="primary"
+        >
+          Scan storage
+        </button>
+      </div>
+    </section>
+    <div id="status">Ready</div>
+    <div id="errors"></div>
+    <section id="intro">
+      <h1>Where is your space going?</h1>
+      <p>
+        Start with a folder such as C:\Users or paste several paths to analyze
+        them together.
+      </p>
+      <small
+        >Size scans read metadata only. Hashing and content searches read file
+        data.</small
+      >
+    </section>
+    <div id="results" hidden>
+      <div class="metrics" id="metrics"></div>
+      <nav id="tabs"></nav>
+      <section>
+        <div class="line">
+          <button id="back">↑ Up</button><strong id="location"></strong>
+          <select id="age" hidden>
+            <option>Modified</option>
+            <option>Created</option>
+            <option>Accessed</option>
+          </select>
+          <select id="kind">
+            <option>Treemap</option>
+            <option>3D treemap</option>
+            <option>Bars</option>
+            <option>Pie</option>
+          </select>
+        </div>
+        <small
+          >Largest entries by size · chart shows up to 16 items (8 bars)</small
+        >
+        <div id="chart"></div>
+        <div class="line controls">
+          <input id="find" placeholder="Search paths or wildcard" />
+          <select id="mode">
+            <option>Path</option>
+            <option>Regex</option>
+            <option>Owner</option>
+            <option>ACL</option>
+          </select>
+          <select id="template">
+            <option>All files</option>
+            <option>Largest</option>
+            <option>Oldest modified</option>
+            <option>Temporary</option>
+            <option>Internet caches</option>
+          </select>
+          <button id="save">Snapshot</button
+          ><button id="compare">Compare</button
+          ><input hidden id="file" type="file" accept=".json" />
+          <button id="excel">Excel (full scan)</button
+          ><button id="csv">CSV</button><button id="html">HTML</button
+          ><button onclick="print()">Print / PDF</button>
+        </div>
+        <details>
+          <summary style="margin-top: 14px">Customize columns</summary>
+          <div id="cols"></div>
+        </details>
+        <div id="grid"></div>
+        <div class="line controls">
+          <button id="prev">Previous</button><span id="count"></span
+          ><button id="next">Next</button> <span style="flex: 1"></span
+          ><span id="selected"></span><button id="copy">Copy files</button
+          ><button id="zip">Create ZIP</button
+          ><select id="operation">
+            <option value="move">Move</option>
+            <option value="rename">Regex rename</option>
+            <option value="hardlink">Hardlink</option>
+            <option value="symlink">Symbolic link</option>
+            <option value="recycle">Recycle</option></select
+          ><button id="apply">Review changes</button>
+        </div>
+      </section>
+    </div>
+  </main>
+  <script>
+    const $ = (id) => document.getElementById(id),
+      key = location.hash.slice(1);
+    const esc = (v) =>
+      String(v ?? "")
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;");
+    function size(n) {
+      if (n == null || n < 0) return "—";
+      let i = Math.min(5, Math.floor(Math.log2(n || 1) / 10));
+      return (
+        (n / 1024 ** i).toLocaleString(undefined, {
+          maximumFractionDigits: 2,
+        }) +
+        " " +
+        ["B", "KiB", "MiB", "GiB", "TiB", "PiB"][i]
+      );
+    }
+    let report = {},
+      rows = [],
+      view = [],
+      folder = "",
+      tab = "Folders",
+      group = "",
+      sort = "Size",
+      order = -1,
+      page = 0,
+      baseline = null,
+      total = 0,
+      chosen = new Set(),
+      contentScan = false;
+    const tabs = [
+      "Folders",
+      "Extension",
+      "Owner",
+      "Age",
+      "Top 100",
+      "Duplicates",
+      "Growth",
+      "All files",
+    ];
+    const colors = [
+      "#2457c6",
+      "#087e85",
+      "#7551bb",
+      "#b35323",
+      "#3472a7",
+      "#b34771",
+      "#497756",
+      "#5367b6",
+      "#936220",
+      "#336678",
+    ];
+    async function api(data) {
+      const res = await fetch("/", {
+        method: "POST",
+        headers: { Authorization: key, "X-Scan": report.Token || "" },
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) throw Error(await res.text());
+      return data.Action === "excel" ? res.blob() : res.json();
+    }
+    $("scan").onclick = async () => {
+      const Roots = $("roots")
+          .value.split(/\r?\n/)
+          .map((x) => x.trim())
+          .filter(Boolean),
+        Content = $("content").value,
+        Algorithm = $("hash").value;
+      if (!Roots.length) return $("roots").focus();
+      if (Content && Algorithm)
+        return alert("Run hashing and content search separately.");
+      $("scan").disabled = true;
+      $("status").textContent = "Scanning…";
+      $("errors").textContent = "";
+      try {
+        report = await api({
+          Roots,
+          Content,
+          Algorithm,
+          Security: $("security").checked,
+        });
+        rows = report.Rows || [];
+        contentScan = !!Content;
+        baseline = null;
+        chosen.clear();
+        rows.forEach((r, i) => (r.i = i));
+        const roots = rows.filter((r) => !r.Parent),
+          sum = (k) => roots.reduce((a, r) => a + r[k], 0);
+        total = sum("Size");
+        $("metrics").innerHTML = Object.entries({
+          "Logical size": size(total),
+          Allocated: roots.some((r) => r.Disk < 0)
+            ? "Unknown"
+            : size(sum("Disk")),
+          Files: sum("Files").toLocaleString(),
+          Subfolders: sum("Folders").toLocaleString(),
+          "Linked aliases": rows.filter((r) => r.Alias).length,
+        })
+          .map(([k, v]) => "<div>" + k + "<strong>" + v + "</strong></div>")
+          .join("");
+        $("status").textContent =
+          rows.length.toLocaleString() +
+          " entries  ·  " +
+          (report.Errors || []).length +
+          " warnings  ·  " +
+          new Date().toLocaleString();
+        $("errors").textContent = (report.Errors || []).slice(0, 50).join("\n");
+        $("intro").hidden = true;
+        $("results").hidden = false;
+        switchTab(Content ? "All files" : Algorithm ? "Duplicates" : "Folders");
+      } catch (e) {
+        $("status").textContent = e.message;
+      } finally {
+        $("scan").disabled = false;
+      }
+    };
+    function switchTab(t) {
+      tab = t;
+      folder =
+        t === "Folders" &&
+        rows.filter((r) => !r.Parent).length === 1 &&
+        rows[0]?.Dir
+          ? rows[0].Path
+          : "";
+      group = "";
+      sort = "Size";
+      order = -1;
+      $("find").value = "";
+      $("template").selectedIndex = 0;
+      $("age").hidden = t !== "Age";
+      $("tabs").innerHTML = tabs
+        .map(
+          (x) =>
+            '<button class="' +
+            (x === tab ? "on" : "") +
+            '">' +
+            x +
+            "</button>",
+        )
+        .join("");
+      for (let b of $("tabs").children)
+        b.onclick = () => switchTab(b.textContent);
+      refresh();
+    }
+    function bucket(r) {
+      if (tab === "Extension") return r.Ext || "No extension";
+      if (tab === "Owner") return r.Owner || "Unknown owner";
+      if (tab === "Duplicates") return r.Hash;
+      let t = r[$("age").value],
+        d = (Date.now() / 1000 - t) / 86400;
+      return !t
+        ? "Unknown date"
+        : d < 7
+          ? "Under 7 days"
+          : d < 30
+            ? "7–30 days"
+            : d < 365
+              ? "1–12 months"
+              : "Over a year";
+    }
+    function refresh() {
+      page = 0;
+      let q = $("find").value,
+        mode = $("mode").value,
+        t = $("template").selectedIndex,
+        re;
+      try {
+        re = new RegExp(
+          mode === "Regex"
+            ? q
+            : q
+                .replace(/[.+^$(){}|[\]\\]/g, "\\$&")
+                .replaceAll("*", ".*")
+                .replaceAll("?", "."),
+          "i",
+        );
+      } catch (e) {
+        $("location").textContent = e.message;
+        return;
+      }
+      let a = rows.filter(
+        (r) =>
+          !r.Dir &&
+          (!contentScan || r.Hash === "match") &&
+          re.test(r[mode] ?? r.Path),
+      );
+      if (t === 3)
+        a = a.filter((r) => /\.(tmp|temp|bak)$|[\\/]temp[\\/]/i.test(r.Path));
+      if (t === 4)
+        a = a.filter((r) =>
+          /[\\/](cache|code cache|inetcache|cache2)[\\/]/i.test(r.Path),
+        );
+      if (tab === "Folders" && !q && !t && !contentScan)
+        a = rows.filter((r) => r.Parent === folder);
+      if (["Extension", "Owner", "Age", "Duplicates"].includes(tab)) {
+        const groups = new Map();
+        for (let r of a) {
+          let k = bucket(r);
+          if (tab === "Duplicates" && (!k || r.Alias || contentScan)) continue;
+          if (!groups.has(k))
+            groups.set(k, { Name: k, Size: 0, Disk: 0, Files: 0, group: true });
+          let g = groups.get(k);
+          g.Files++;
+          if (!r.Alias) {
+            g.Size += r.Size;
+            g.Disk = g.Disk < 0 || r.Disk < 0 ? -1 : g.Disk + r.Disk;
+          }
+        }
+        a = group
+          ? a.filter((r) => bucket(r) === group)
+          : [...groups.values()].filter(
+              (g) => tab !== "Duplicates" || g.Files > 1,
+            );
+      }
+      if (tab === "Top 100" || t === 1)
+        a = a.sort((a, b) => b.Size - a.Size).slice(0, 100);
+      if (tab === "Growth") {
+        a = baseline
+          ? a.map((r) => ({
+              ...r,
+              Before: baseline.get(r.Path) || 0,
+              Change: r.Size - (baseline.get(r.Path) || 0),
+            }))
+          : [];
+        if (baseline && !q && !t) {
+          let live = new Set(rows.map((r) => r.Path));
+          for (let [Path, Before] of baseline)
+            if (!live.has(Path))
+              a.push({ Name: Path, Path, Size: 0, Before, Change: -Before });
+        }
+      }
+      $("location").textContent =
+        group ||
+        folder ||
+        (!baseline && tab === "Growth"
+          ? "Load an earlier snapshot using Compare"
+          : tab === "Duplicates" && !a.length
+            ? "No groups. Select a hash scan to find duplicates."
+            : tab);
+      view = a;
+      render();
+    }
+    function openRow(r) {
+      if (r.group) group = r.Name;
+      else if (r.Dir) {
+        folder = r.Path;
+      } else
+        return alert(
+          [r.Path, size(r.Size), r.Hash, r.Owner, r.ACL, r.Streams, r.Error]
+            .filter(Boolean)
+            .join("\n"),
+        );
+      refresh();
+    }
+    $("back").onclick = () => {
+      if (group) group = "";
+      else folder = rows.find((r) => r.Path === folder)?.Parent || "";
+      refresh();
+    };
+    function chart() {
+      let box = $("chart"),
+        kind = $("kind").value;
+      box.replaceChildren();
+      box.style.transform =
+        kind === "3D treemap"
+          ? "perspective(1100px) rotateX(32deg) scale(.9)"
+          : "none";
+      box.style.overflow = kind === "3D treemap" ? "visible" : "hidden";
+      let a = view
+        .filter((r) => r.Size > 0 && !r.Alias)
+        .sort((a, b) => b.Size - a.Size)
+        .slice(0, kind === "Bars" ? 8 : 16);
+      let sum = a.reduce((n, r) => n + r.Size, 0);
+      box.hidden = !sum;
+      box.title = "Largest visible entries by logical size";
+      if (!sum) return;
+      function block(r, x, y, w, h) {
+        let b = document.createElement("button");
+        let i = a.indexOf(r);
+        b.style.cssText =
+          "left:" +
+          x +
+          "%;top:" +
+          y +
+          "%;width:" +
+          w +
+          "%;height:" +
+          h +
+          "%;background:" +
+          colors[i % 10] +
+          (kind === "3D treemap"
+            ? ";box-shadow:0 7px #193558,inset 0 -7px #0003,inset 0 4px #fff4;transform:translateZ(" +
+              Math.round((24 * r.Size) / a[0].Size) +
+              "px)"
+            : "");
+        b.title = r.Name + " · " + size(r.Size);
+        if (w > 5 && h > 6) b.textContent = b.title;
+        b.onclick = () => openRow(r);
+        box.append(b);
+      }
+      function split(list, x, y, w, h, n) {
+        if (list.length === 1) return block(list[0], x, y, w, h);
+        let i = 0,
+          s = 0;
+        while (i < list.length - 1 && s < n / 2) s += list[i++].Size;
+        let f = s / n,
+          wide = w * box.clientWidth > h * 245;
+        split(list.slice(0, i), x, y, wide ? w * f : w, wide ? h : h * f, s);
+        split(
+          list.slice(i),
+          wide ? x + w * f : x,
+          wide ? y : y + h * f,
+          wide ? w * (1 - f) : w,
+          wide ? h : h * (1 - f),
+          n - s,
+        );
+      }
+      if (kind === "Pie") {
+        let c = document.createElement("canvas");
+        c.width = c.height = 245;
+        box.append(c);
+        let ctx = c.getContext("2d"),
+          angle = 0,
+          ends = [];
+        a.forEach((r, i) => {
+          ctx.beginPath();
+          ctx.moveTo(122, 122);
+          let end = angle + (Math.PI * 2 * r.Size) / sum;
+          ctx.arc(122, 122, 118, angle, end);
+          ctx.fillStyle = colors[i % 10];
+          ctx.fill();
+          angle = end;
+          ends.push(end);
+          if (i < 8) block(r, 52, i * 12.5, 47, 12);
+        });
+        c.onclick = (e) => {
+          let angle =
+            (Math.atan2(e.offsetY - 122, e.offsetX - 122) + 2 * Math.PI) %
+            (2 * Math.PI);
+          openRow(a[ends.findIndex((v) => v >= angle)]);
+        };
+      } else if (kind === "Bars")
+        a.forEach((r, i) =>
+          block(r, 0, i * 12.5, (100 * r.Size) / a[0].Size, 12),
+        );
+      else split(a, 0, 0, 100, 100, sum);
+    }
+    const fields = [
+      "Name",
+      "Size",
+      "Disk",
+      "Files",
+      "Folders",
+      "Modified",
+      "Path",
+      "Parent",
+      "Ext",
+      "Owner",
+      "ACL",
+      "Streams",
+      "Links",
+      "ID",
+      "Alias",
+      "Hash",
+      "Error",
+      "Created",
+      "Accessed",
+      "Dir",
+      "Remote",
+      "Flags",
+      "Bytes",
+      "Allocated bytes",
+      "Slack",
+      "Saved %",
+      "Share %",
+      "Depth",
+      "Path length",
+      "Name length",
+      "Base name",
+      "Average bytes",
+      "Modified days",
+      "Accessed days",
+      "Created days",
+      "Modified year",
+      "Created year",
+      "Accessed year",
+    ];
+    const flags = {
+      "Read only": 1,
+      Hidden: 2,
+      System: 4,
+      Archive: 32,
+      Temporary: 256,
+      Sparse: 512,
+      Compressed: 2048,
+      Offline: 4096,
+      Unindexed: 8192,
+      Encrypted: 16384,
+    };
+    fields.push(...Object.keys(flags));
+    const visible = new Set(fields.slice(0, 6));
+    $("cols").innerHTML = fields
+      .map(
+        (f) =>
+          "<label><input type=checkbox " +
+          (visible.has(f) ? "checked" : "") +
+          ">" +
+          f +
+          "</label>",
+      )
+      .join("");
+    $("cols").onchange = (e) => {
+      let k = e.target.parentNode.textContent;
+      if (e.target.checked) visible.add(k);
+      else visible.delete(k);
+      render();
+    };
+    function val(r, k) {
+      if (k in flags) return Boolean(r.Flags & flags[k]);
+      if (k in r) return r[k];
+      if (k.endsWith(" days") || k.endsWith(" year")) {
+        let d = r[k.split(" ")[0]];
+        if (!d) return "";
+        return k.endsWith(" days")
+          ? Math.floor((Date.now() / 1000 - d) / 86400)
+          : new Date(d * 1000).getFullYear();
+      }
+      switch (k) {
+        case "Bytes":
+          return r.Size;
+        case "Allocated bytes":
+          return r.Disk;
+        case "Slack":
+          return r.Disk >= 0 ? r.Disk - r.Size : "";
+        case "Saved %":
+          return r.Size && r.Disk >= 0
+            ? Math.round(10000 * (1 - r.Disk / r.Size)) / 100
+            : "";
+        case "Share %":
+          return total ? Math.round((10000 * r.Size) / total) / 100 : 0;
+        case "Depth":
+          return r.Path?.split(/[\\/]/).length - 1;
+        case "Path length":
+          return r.Path?.length;
+        case "Name length":
+          return r.Name.length;
+        case "Base name":
+          return r.Name.slice(0, r.Name.length - (r.Ext?.length || 0));
+        case "Average bytes":
+          return r.Files ? Math.round(r.Size / r.Files) : 0;
+      }
+    }
+    function display(r, k) {
+      let v = val(r, k);
+      if (["Size", "Disk", "Before"].includes(k)) return size(v);
+      if (["Modified", "Created", "Accessed"].includes(k))
+        return v ? new Date(v * 1000).toLocaleString() : "—";
+      return v ?? "";
+    }
+    function columns() {
+      return [...visible, ...(tab === "Growth" ? ["Before", "Change"] : [])];
+    }
+    function render() {
+      let cols = columns();
+      view.sort((a, b) => {
+        let x = val(a, sort),
+          y = val(b, sort);
+        return order * (x < y ? -1 : x > y ? 1 : 0);
+      });
+      chart();
+      let slice = view.slice(page * 150, page * 150 + 150);
+      $("grid").innerHTML =
+        "<table><thead><tr><th></th>" +
+        cols
+          .map(
+            (k) =>
+              "<th>" +
+              k +
+              (k === sort ? (order === 1 ? " ↑" : " ↓") : "") +
+              "</th>",
+          )
+          .join("") +
+        "</tr></thead><tbody>" +
+        slice
+          .map(
+            (r) =>
+              "<tr><td>" +
+              (r.i != null && !r.Dir && !r.Remote
+                ? "<input type=checkbox " +
+                  (chosen.has(r.i) ? "checked" : "") +
+                  ">"
+                : "") +
+              "</td>" +
+              cols
+                .map(
+                  (k) =>
+                    '<td title="' +
+                    esc(display(r, k)) +
+                    '">' +
+                    (k === "Name"
+                      ? "<a>" + (r.Dir ? "▸ " : "") + esc(r.Name) + "</a>"
+                      : esc(display(r, k))) +
+                    "</td>",
+                )
+                .join("") +
+              "</tr>",
+          )
+          .join("") +
+        "</tbody></table>";
+      $("grid")
+        .querySelectorAll("thead th")
+        .forEach((b, i) => {
+          if (i)
+            b.onclick = () => {
+              let k = cols[i - 1];
+              order = k === sort ? -order : 1;
+              sort = k;
+              page = 0;
+              render();
+            };
+        });
+      $("grid")
+        .querySelectorAll("tbody tr")
+        .forEach((tr, i) => {
+          let r = slice[i],
+            b = tr.querySelector("input"),
+            a = tr.querySelector("a");
+          if (a) a.onclick = () => openRow(r);
+          if (b)
+            b.onchange = () => {
+              if (b.checked) chosen.add(r.i);
+              else chosen.delete(r.i);
+              selection();
+            };
+        });
+      $("count").textContent = view.length + " rows · Page " + (page + 1);
+      $("prev").disabled = !page;
+      $("next").disabled = (page + 1) * 150 >= view.length;
+      selection();
+    }
+    function selection() {
+      $("apply").disabled = !chosen.size;
+      $("selected").textContent = chosen.size + " selected";
+      $("copy").disabled = $("zip").disabled = !chosen.size;
+    }
+    $("prev").onclick = () => {
+      page--;
+      render();
+    };
+    $("next").onclick = () => {
+      page++;
+      render();
+    };
+    $("kind").onchange = chart;
+    $("find").oninput =
+      $("mode").onchange =
+      $("age").onchange =
+        () => {
+          group = "";
+          refresh();
+        };
+    $("template").onchange = () => {
+      sort = $("template").selectedIndex === 2 ? "Modified" : "Size";
+      order = sort === "Modified" ? 1 : -1;
+      refresh();
+    };
+    function download(name, data) {
+      let a = document.createElement("a");
+      a.download = name;
+      a.href = URL.createObjectURL(new Blob([data]));
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    }
+    $("save").onclick = () =>
+      download("snapshot.json", JSON.stringify({ Rows: rows }));
+    $("compare").onclick = () => $("file").click();
+    $("file").onchange = async (e) => {
+      try {
+        baseline = new Map(
+          JSON.parse(await e.target.files[0].text())
+            .Rows.filter((r) => !r.Dir)
+            .map((r) => [String(r.Path), Number(r.Size)]),
+        );
+        switchTab("Growth");
+        sort = "Change";
+        render();
+      } catch {
+        alert("Invalid snapshot");
+      }
+    };
+    $("csv").onclick = () =>
+      download(
+        "storage.csv",
+        "\uFEFF" +
+          [columns(), ...view.map((r) => columns().map((k) => val(r, k)))]
+            .map((row) =>
+              row
+                .map(
+                  (v) =>
+                    '"' +
+                    String(v ?? "")
+                      .replace(/^([=+@-])/, "'$1")
+                      .replaceAll('"', '""') +
+                    '"',
+                )
+                .join(","),
+            )
+            .join("\r\n"),
+      );
+    $("html").onclick = () =>
+      download(
+        "report.html",
+        "<!doctype html><meta charset=utf-8><title>Storage</title><style>body{font:15px system-ui}details{padding:8px;border-bottom:1px solid #ddd}</style><h1>Space-Analyzer</h1>" +
+          view
+            .map(
+              (r) =>
+                "<details><summary>" +
+                esc(r.Name) +
+                " · " +
+                size(r.Size) +
+                "</summary>" +
+                columns()
+                  .map((k) => k + " — " + esc(display(r, k)))
+                  .join("<br>") +
+                "</details>",
+            )
+            .join(""),
+      );
+    for (let Action of ["copy", "zip"])
+      $(Action).onclick = async () => {
+        let Destination = prompt(
+          Action === "zip"
+            ? "New ZIP file (absolute path)"
+            : "Existing destination folder (absolute path)",
+        );
+        if (!Destination) return;
+        try {
+          await api({ Action, Destination, Selection: [...chosen] });
+          chosen.clear();
+          selection();
+          alert("Completed");
+        } catch (e) {
+          alert(e.message + " — check destination for partial output.");
+        }
+      };
+    $("excel").onclick = async () => {
+      try {
+        download("storage.xlsx", await api({ Action: "excel" }));
+      } catch (e) {
+        alert(e.message);
+      }
+    };
+    $("apply").onclick = async () => {
+      const Action = $("operation").value,
+        Selection = [...chosen];
+      let Destination = "",
+        Pattern = "";
+      if (Action === "move")
+        Destination = prompt("Existing destination folder on the same volume");
+      if (Action === "rename") {
+        Pattern = prompt("Filename regex (Go syntax)");
+        if (!Pattern) return;
+        Destination = prompt("Replacement, e.g. archive-$1");
+      }
+      if (Destination === null) return;
+      let q = { Action, Selection, Destination, Pattern };
+      try {
+        let changes = await api({ ...q, Preview: true });
+        let warning = Action.endsWith("link")
+          ? "The first selected file becomes the target. Edits will be shared. Originals stay beside links as .space-backup-* files until manually removed."
+          : Action === "recycle"
+            ? "Windows may permanently delete items if recycling is unavailable."
+            : "";
+        if (
+          !confirm(
+            [
+              Action + " · " + changes.length + " entries",
+              warning,
+              ...changes.slice(0, 15),
+              changes.length > 15
+                ? "…and " + (changes.length - 15) + " more"
+                : "",
+              "Proceed?",
+            ].join("\n"),
+          )
+        )
+          return;
+        await api(q);
+        alert("Completed. Rescan to refresh the results.");
+        chosen.clear();
+        render();
+      } catch (e) {
+        alert(e.message + " — inspect files before retrying.");
+      }
+    };
+    $("browse").onclick = async () => {
+      try {
+        let path = await api({ Action: "browse" });
+        if (path)
+          $("roots").value = [$("roots").value, path]
+            .filter(Boolean)
+            .join("\n");
+      } catch (e) {
+        alert(e.message);
+      }
+    };
+    api({ Action: "initial" }).then((paths) => {
+      if (paths?.length) {
+        $("roots").value = paths.join("\n");
+        $("scan").click();
+      }
+    });
+  </script>
+</html>

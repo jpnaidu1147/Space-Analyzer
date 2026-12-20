@@ -1,0 +1,29 @@
+name: Windows validation
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: windows-latest
+    strategy:
+      matrix:
+        arch: ['386', amd64]
+    env:
+      GOARCH: ${{ matrix.arch }}
+      CGO_ENABLED: '0'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: go test -v ./...
+      - run: go build -trimpath -o Space-Analyzer.exe .
+      - run: ./Space-Analyzer.exe -security -out "$env:RUNNER_TEMP/report.xlsx" .github
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Space-Analyzer-${{ matrix.arch }}
+          path: |
+            Space-Analyzer.exe
+            windows.ps1
+            README.md
+            LICENSE
